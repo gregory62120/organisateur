@@ -1,9 +1,23 @@
-<div class="shell">
+<div class="shell" [class.collapsed]="layout.collapsed()">
   <app-sidebar class="shell-sidebar" />
 
   <div class="shell-main">
     <header class="topbar">
       <div class="project">
+        @if (!layout.narrow()) {
+          <button
+            type="button"
+            class="sidebar-toggle"
+            [attr.aria-expanded]="!layout.collapsed()"
+            [attr.aria-label]="layout.collapsed() ? 'Déplier le menu' : 'Replier le menu'"
+            [title]="layout.collapsed() ? 'Déplier le menu' : 'Replier le menu'"
+            (click)="layout.toggleSidebar()"
+          >
+            <span class="material-symbols-outlined">
+              {{ layout.collapsed() ? 'left_panel_open' : 'left_panel_close' }}
+            </span>
+          </button>
+        }
         <span class="material-symbols-outlined">folder_open</span>
         @if (storage.root(); as root) {
           <span class="project-name">{{ root.name }}</span>

@@ -1,9 +1,21 @@
-import { Component, computed, effect, inject, OnInit } from '@angular/core';
-
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { SearchBar } from '../search-bar/search-bar';
 import { GithubTokenService } from '../../core/services/github-token.service';
 import { GithubSyncService } from '../../core/services/github-sync.service';
+import { LayoutService } from '../../core/services/layout.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { StorageService } from '../../core/services/storage.service';
 
@@ -12,10 +24,11 @@ import { StorageService } from '../../core/services/storage.service';
 
   standalone: true,
 
-  imports: [RouterLink, RouterLinkActive, SearchBar],
+  imports: [RouterLink, RouterLinkActive, SearchBar, MatTooltip],
 
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
+  host: { '[class.collapsed]': 'collapsed()' },
 })
 export class Sidebar {
   private readonly DEFAULT_CONFIG: string = `
@@ -36,6 +49,18 @@ export class Sidebar {
   readonly pulling = this.githubSync.pulling;
 
   private readonly settings = inject(SettingsService);
+
+  readonly collapsed = inject(LayoutService).collapsed;
+
+  private readonly injector = inject(Injector);
+
+  private readonly nav = viewChild.required<ElementRef<HTMLElement>>('nav');
+
+  /** Position et hauteur de l'onglet derrière le lien actif ; `null` si aucun lien n'est actif. */
+  readonly tab = signal<{ top: number; height: number } | null>(null);
+
+  /** Les déplacements ne sont animés qu'une fois l'onglet posé une première fois. */
+  readonly animated = signal(false);
 
   /** Entrées du menu ; « Rapports » n'apparaît que si l'option est activée dans les paramètres. */
   readonly menu = computed(() => {
@@ -59,6 +84,41 @@ export class Sidebar {
 
   constructor() {
     this.loadConfig();
+
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      this.placeTab();
+      // Une entrée ajoutée ou retirée (Rapports) décale les liens sans changer de page.
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => this.placeTab());
+        observer.observe(this.nav().nativeElement);
+        destroyRef.onDestroy(() => observer.disconnect());
+      }
+    });
+  }
+
+  /**
+   * L'ancien lien se désactive avant que le nouveau ne s'active : on attend le rendu pour ne pas
+   * voir passer un état sans lien actif, qui couperait l'animation.
+   */
+  onActiveChange(): void {
+    afterNextRender(() => this.placeTab(), { injector: this.injector });
+  }
+
+  /** Aligne l'onglet sur le lien actif. */
+  placeTab(): void {
+    const link = this.nav().nativeElement.querySelector<HTMLElement>('a.active');
+    if (!link) {
+      this.tab.set(null);
+      this.animated.set(false);
+      return;
+    }
+    const current = this.tab();
+    if (current?.top === link.offsetTop && current.height === link.offsetHeight) {
+      return;
+    }
+    this.animated.set(current !== null);
+    this.tab.set({ top: link.offsetTop, height: link.offsetHeight });
   }
 
   async loadConfig() {
