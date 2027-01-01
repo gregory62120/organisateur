@@ -176,13 +176,18 @@ export class Sidebar {
         return;
       }
 
+      let documentsKept = false;
       try {
-        await this.githubSync.pull(token);
+        ({ documentsKept } = await this.githubSync.pull(token));
       } catch (error) {
         this.offerToForget(token, error);
         throw error;
       }
-      alert('Récupération terminée.');
+      alert(
+        documentsKept
+          ? 'Récupération terminée, sauf les documents : la sauvegarde GitHub n’en contient aucun, les vôtres sont conservés.'
+          : 'Récupération terminée.',
+      );
     } catch (error) {
       console.error('Erreur lors de la récupération GitHub', error);
       // Sur tablette il n'y a pas de console : l'échec doit être visible.

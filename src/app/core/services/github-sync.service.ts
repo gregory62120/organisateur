@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { DocumentService } from './document.service';
+import { DOCUMENT_FILE, DocumentService, isBlank, parsePages } from './document.service';
 import { EVENTS_FILE, EventService } from './event.service';
 import { SUMMARIES_FILE, SummaryService } from './summary.service';
 import { MUSIC_PLAN_FILE, MusicPlanService } from './music-plan.service';
@@ -110,6 +110,16 @@ export class GithubSyncService {
        * Les données en mémoire sont la référence : sur tablette (stockage privé du navigateur)
        * les fichiers locaux ne sont pas forcément écrits.
        */
+      await this.documentService.ensureLoaded();
+      if (this.documentService.status() !== 'ready') {
+        throw new Error(
+          `Rien n'a été envoyé : ${this.documentService.error() ?? 'les documents ne sont pas chargés.'}`,
+        );
+      }
+      if (this.taskService.unreadable) {
+        throw new Error("Rien n'a été envoyé : tasks.json est illisible.");
+      }
+
       const tasks = JSON.stringify(this.taskService.tasksSignal(), null, 2);
       const documents = JSON.stringify(this.documentService.allPages());
       const optional = this.optionalFiles.map((file) => {
@@ -122,6 +132,23 @@ export class GithubSyncService {
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
       };
+
+      // Des documents vides ne remplacent jamais une sauvegarde qui a du contenu.
+      if (isBlank(this.documentService.allPages())) {
+        const remote = await this.getFile(owner, repo, branch, DOCUMENT_FILE, headers).catch(
+          (error: Error) => {
+            if (/GitHub API 404/.test(error.message)) {
+              return '[]';
+            }
+            throw error;
+          },
+        );
+        if (!this.hasNoDocuments(remote)) {
+          throw new Error(
+            "Rien n'a été envoyé : vos documents sont vides ici, alors que la sauvegarde GitHub a du contenu.",
+          );
+        }
+      }
 
       /*
        * 1. Récupération de la branche
@@ -227,7 +254,20 @@ export class GithubSyncService {
     }
   }
 
-  async pull(token: string): Promise<void> {
+  /** Un fichier distant illisible compte comme du contenu : dans le doute, on ne l'écrase pas. */
+  private hasNoDocuments(json: string): boolean {
+    try {
+      return isBlank(parsePages(json));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Récupère la sauvegarde. `documentsKept` est vrai si elle ne contenait aucun document : ceux
+   * d'ici ont alors été conservés.
+   */
+  async pull(token: string): Promise<{ documentsKept: boolean }> {
     if (!this.config) {
       throw new Error('Aucun dépôt GitHub configuré.');
     }
@@ -252,13 +292,14 @@ export class GithubSyncService {
         this.getFile(owner, repo, branch, 'document.json', headers),
       ]);
 
-      // await Promise.all([
-      //   this.storage.write('tasks.json', tasks),
-      //   this.storage.write('document.json', documents),
-      // ]);
-
-      const docs = JSON.parse(documents);
-      this.documentService.updateDocuments(docs);
+      const pages = parsePages(documents);
+      await this.documentService.ensureLoaded();
+      const documentsKept =
+        isBlank(pages) &&
+        (this.documentService.status() !== 'ready' || !isBlank(this.documentService.allPages()));
+      if (!documentsKept) {
+        await this.documentService.replaceAll(pages);
+      }
       this.taskService.updateTask(JSON.parse(tasks));
 
       // Un dépôt qui n'a jamais reçu ces fichiers reste valide : on garde alors les données locales.
@@ -274,6 +315,7 @@ export class GithubSyncService {
       );
 
       this.lastSyncState.set(new Date());
+      return { documentsKept };
     } finally {
       this.pullingState.set(false);
     }

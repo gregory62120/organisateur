@@ -31,3 +31,32 @@
     color: var(--tf-muted);
   }
 }
+
+.unreadable {
+  display: flex;
+  gap: 12px;
+  padding: 16px 20px;
+  border-radius: var(--tf-radius);
+  background: var(--tf-red-soft);
+  color: var(--tf-text);
+
+  .material-symbols-outlined {
+    color: var(--tf-red);
+  }
+
+  p {
+    margin: 6px 0;
+  }
+
+  button {
+    margin-top: 6px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--tf-primary);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
