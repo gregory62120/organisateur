@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { LayoutService } from '../../core/services/layout.service';
 import { SummaryService } from '../../core/services/summary.service';
 import { MusicPlanService } from '../../core/services/music-plan.service';
 import { MusicService } from '../../core/services/music.service';
@@ -17,6 +18,8 @@ import { Sidebar } from '../sidebar/sidebar';
 })
 export class MainLayout {
   readonly storage = inject(StorageService);
+
+  readonly layout = inject(LayoutService);
 
   private readonly taskService = inject(TaskService);
 

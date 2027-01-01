@@ -5,6 +5,7 @@ import {
   HostListener,
   inject,
   Injector,
+  input,
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -24,6 +25,7 @@ const TYPE_META: Record<SearchResultType, { label: string; icon: string }> = {
   selector: 'app-search-bar',
   templateUrl: './search-bar.html',
   styleUrl: './search-bar.scss',
+  host: { '[class.compact]': 'compact()' },
 })
 export class SearchBar {
   private readonly search = inject(SearchService);
@@ -33,6 +35,9 @@ export class SearchBar {
   private readonly events = inject(EventService);
   private readonly documents = inject(DocumentService);
   private readonly injector = inject(Injector);
+
+  /** Menu replié : seule la loupe est visible, le champ s'ouvre à côté du menu quand on clique. */
+  readonly compact = input(false);
 
   readonly query = signal('');
   readonly open = signal(false);
