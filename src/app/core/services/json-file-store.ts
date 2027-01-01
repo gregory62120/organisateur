@@ -22,6 +22,11 @@ export class JsonFileStore<T> {
 
   private writeQueue: Promise<void> = Promise.resolve();
 
+  /** Le fichier existe mais n'a pas pu être lu : la liste en mémoire ne le reflète pas. */
+  get unreadable(): boolean {
+    return this.writeBlocked;
+  }
+
   private writeBlocked = false;
 
   constructor(

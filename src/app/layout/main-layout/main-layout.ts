@@ -4,6 +4,7 @@ import { LayoutService } from '../../core/services/layout.service';
 import { SummaryService } from '../../core/services/summary.service';
 import { MusicPlanService } from '../../core/services/music-plan.service';
 import { MusicService } from '../../core/services/music.service';
+import { DocumentService } from '../../core/services/document.service';
 import { EventService } from '../../core/services/event.service';
 import { StorageService } from '../../core/services/storage.service';
 import { TaskService } from '../../core/services/task.service';
@@ -23,6 +24,8 @@ export class MainLayout {
 
   private readonly taskService = inject(TaskService);
 
+  private readonly documentService = inject(DocumentService);
+
   private readonly eventService = inject(EventService);
 
   private readonly musicService = inject(MusicService);
@@ -31,9 +34,10 @@ export class MainLayout {
 
   private readonly summaryService = inject(SummaryService);
 
-  /** Première erreur de lecture / écriture, qu'elle vienne de tasks.json, events.json, music.json, music-plan.json ou summaries.json. */
+  /** Première erreur de lecture / écriture, qu'elle vienne de document.json, tasks.json, events.json, music.json, music-plan.json ou summaries.json. */
   readonly error = computed(
     () =>
+      this.documentService.error() ??
       this.taskService.error() ??
       this.eventService.error() ??
       this.musicService.error() ??
@@ -43,6 +47,7 @@ export class MainLayout {
 
   readonly saving = computed(
     () =>
+      this.documentService.saving() ||
       this.taskService.saving() ||
       this.eventService.saving() ||
       this.musicService.saving() ||

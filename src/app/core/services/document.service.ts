@@ -1,8 +1,41 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { DocumentPage } from '../../features/tiptap/src/models/document-page.model';
 import { StorageService } from './storage.service';
 
+export const DOCUMENT_FILE = 'document.json';
+
+/** Délai avant l'écriture : une rafale de frappes ne réécrit le fichier qu'une fois. */
+const SAVE_DELAY = 500;
+
+const READ_ATTEMPTS = 3;
+
+/** `error` : document.json existe mais n'a pas pu être lu ; il n'est alors jamais réécrit. */
+export type DocumentStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+/** Lit le contenu de document.json ; lève une erreur s'il n'a pas la forme attendue. */
+export function parsePages(json: string): DocumentPage[] {
+  const pages: unknown = JSON.parse(json);
+  if (!Array.isArray(pages) || pages.some((page) => typeof page?.id !== 'string')) {
+    throw new Error('Format inattendu');
+  }
+  return pages;
+}
+
+/** Vrai si aucune page ne contient quoi que ce soit (texte, image, dessin…). */
+export function isBlank(pages: DocumentPage[]): boolean {
+  return pages.every(
+    (page) => !(page.content ?? '').replace(/<\/?(p|br)\b[^>]*>|&nbsp;|\s/g, ''),
+  );
+}
+
+/**
+ * Pages de documents, enregistrées dans document.json.
+ *
+ * - le fichier est chargé dès l'ouverture du projet ;
+ * - un fichier illisible n'est jamais écrasé ;
+ * - les écritures sont regroupées et se suivent, dans le projet d'où viennent les pages.
+ */
 @Injectable({
   providedIn: 'root',
 })
@@ -31,11 +64,53 @@ export class DocumentService {
 
   private readonly router = inject(Router);
 
-  constructor(storageService: StorageService) {
+  private readonly statusState = signal<DocumentStatus>('idle');
+
+  readonly status = this.statusState.asReadonly();
+
+  private readonly errorState = signal<string | null>(null);
+
+  /** Message d'erreur de la dernière lecture / écriture (null si tout va bien). */
+  readonly error = this.errorState.asReadonly();
+
+  /** Vrai tant que des modifications ne sont pas dans le fichier. */
+  private readonly dirty = signal(false);
+
+  private readonly writing = signal(false);
+
+  readonly saving = computed(() => this.dirty() || this.writing());
+
+  /** Projet d'où viennent les pages en mémoire. */
+  private root?: FileSystemDirectoryHandle;
+
+  /** Contenu du fichier quand il a été lu mais n'est pas exploitable. */
+  private unreadable?: string;
+
+  private loading: Promise<void> = Promise.resolve();
+
+  private loadId = 0;
+
+  private writeQueue: Promise<void> = Promise.resolve();
+
+  private timer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
     effect(() => {
-      const documentState = this.documentsState();
-      if (documentState.length) {
-        storageService.write('document.json', JSON.stringify(documentState));
+      if (this.storage.projectOpened() > 0) {
+        untracked(() => void this.load());
+      }
+    });
+
+    // Dernières frappes : écrites dès que l'onglet passe en arrière-plan, sinon on prévient.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        void this.flush();
+      }
+    });
+    window.addEventListener('beforeunload', (event) => {
+      if (this.saving()) {
+        void this.flush();
+        event.preventDefault();
       }
     });
   }
@@ -68,38 +143,116 @@ export class DocumentService {
     return this.documentsState().find((page) => page.id === id);
   }
 
-  async refreshRootPage(): Promise<void> {
+  /** Affiche la page de l'URL si elle existe, sinon la page racine (créée au besoin). */
+  refreshRootPage(): void {
     const id = this.getCurrentDocumentIdFromUrl();
 
-    const page = id ? this.getPagebyId(id) : this.getOrCreateRootPage();
-
-    if (page) {
-      if (id) {
-        this.setCurrentPageId(id);
-      }
+    if (id && this.getPagebyId(id)) {
+      this.setCurrentPageId(id);
     } else {
-      const now = new Date().toISOString();
-
-      // return {
-      //   id: crypto.randomUUID(),
-      //   parentId: null,
-      //   title: 'Espace de travail',
-      //   content: '<p></p>',
-      //   createdAt: now,
-      //   updatedAt: now,
-      // };
+      this.getOrCreateRootPage();
     }
   }
 
-  async loadDocumentFromStorage() {
-    try {
-      const content = await this.storage.read('document.json');
-      if (content) {
-        this.documentsState.update(() => JSON.parse(content));
-      }
-    } catch {
-      this.documentsState.set([]);
+  /** (Re)lit document.json dans le projet ouvert. */
+  load(): Promise<void> {
+    this.loading = this.read(++this.loadId);
+    return this.loading;
+  }
+
+  /** Attend la fin du chargement ; sans projet, propose d'en ouvrir un. */
+  async ensureLoaded(): Promise<void> {
+    if (!this.storage.getRoot()) {
+      await this.storage.read(DOCUMENT_FILE);
+      return;
     }
+    await this.loading;
+  }
+
+  private async read(id: number): Promise<void> {
+    const root = this.storage.getRoot();
+    if (!root) {
+      return;
+    }
+    // Plus aucune modification pendant le chargement ; celles en attente vont dans leur projet.
+    this.statusState.set('loading');
+    await this.flush();
+
+    let content: string | undefined;
+    let failure: string | null = null;
+    let pages: DocumentPage[] = [];
+    try {
+      content = await this.readFile();
+      pages = parsePages(content);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'NotFoundError')) {
+        failure =
+          content === undefined
+            ? `${DOCUMENT_FILE} n'a pas pu être lu. Il n'a pas été modifié.`
+            : `${DOCUMENT_FILE} est ${content.trim() ? 'abîmé' : 'vide'}. Il n'a pas été modifié.`;
+      }
+      // Fichier absent : nouveau projet, il sera créé à la première écriture.
+    }
+
+    if (id !== this.loadId) {
+      return;
+    }
+    this.root = root;
+    this.dirty.set(false);
+    this.unreadable = failure ? content : undefined;
+    this.documentsState.set(pages);
+    this.errorState.set(failure);
+    this.statusState.set(failure ? 'error' : 'ready');
+  }
+
+  /** Le fichier peut être momentanément indisponible (écriture en cours, antivirus, cloud…). */
+  private async readFile(): Promise<string> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return (await this.storage.read(DOCUMENT_FILE)) ?? '';
+      } catch (error) {
+        const missing = error instanceof DOMException && error.name === 'NotFoundError';
+        if (missing || attempt === READ_ATTEMPTS) {
+          throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 150 * attempt));
+      }
+    }
+  }
+
+  /** Modifie les pages et programme l'enregistrement. Sans effet si le fichier n'est pas chargé. */
+  private change(update: (pages: DocumentPage[]) => DocumentPage[]): void {
+    if (this.statusState() !== 'ready') {
+      return;
+    }
+    this.documentsState.update(update);
+    this.dirty.set(true);
+    this.timer ??= setTimeout(() => void this.flush(), SAVE_DELAY);
+  }
+
+  /** Écrit tout de suite les modifications en attente. */
+  flush(): Promise<void> {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.writeQueue = this.writeQueue.then(async () => {
+      if (!this.dirty() || !this.root) {
+        return;
+      }
+      this.dirty.set(false);
+      this.writing.set(true);
+      try {
+        await this.storage.write(DOCUMENT_FILE, JSON.stringify(this.documentsState()), this.root);
+        this.errorState.set(null);
+      } catch (error) {
+        this.dirty.set(true);
+        this.errorState.set(
+          `${DOCUMENT_FILE} n'a pas pu être enregistré : ${error instanceof Error ? error.message : error}`,
+        );
+      } finally {
+        this.writing.set(false);
+      }
+    });
+    return this.writeQueue;
   }
 
   getOrCreateRootPage(): DocumentPage {
@@ -121,9 +274,7 @@ export class DocumentService {
       updatedAt: now,
     };
 
-    this.documentsState.update((documents) => {
-      return [...documents, root];
-    });
+    this.change((documents) => [...documents, root]);
 
     this.setCurrentPageId(root.id);
 
@@ -159,30 +310,41 @@ export class DocumentService {
       updatedAt: now,
     };
 
-    this.documentsState.update((documents) => [...documents, page]);
+    this.change((documents) => [...documents, page]);
 
     return page;
   }
 
   /**
-   * Met à jour le contenu d'une page.
+   * Met à jour le contenu de la page `id`.
    */
-  updateContent(content: string): void {
-    this.documentsState.update((documents) =>
+  updateContent(id: string, content: string): void {
+    this.change((documents) =>
       documents.map((page) =>
-        page.id === this.currentPageId()
-          ? {
-              ...page,
-              content,
-              updatedAt: new Date().toISOString(),
-            }
-          : page,
+        page.id === id ? { ...page, content, updatedAt: new Date().toISOString() } : page,
       ),
     );
   }
 
-  updateDocuments(content: DocumentPage[]) {
-    this.documentsState.update(() => content);
+  /** Remplace toutes les pages (synchronisation entrante) et les enregistre. */
+  async replaceAll(pages: DocumentPage[]): Promise<void> {
+    if (this.statusState() === 'error' && this.unreadable === undefined) {
+      await this.load();
+    }
+    if (this.statusState() === 'error') {
+      if (this.unreadable === undefined) {
+        throw new Error(this.errorState() ?? `${DOCUMENT_FILE} n'a pas pu être lu.`);
+      }
+      // On garde une copie du fichier abîmé : une partie est peut-être récupérable.
+      if (this.unreadable.trim()) {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        await this.storage.write(`document.abime-${stamp}.json`, this.unreadable, this.root);
+      }
+      this.unreadable = undefined;
+      this.statusState.set('ready');
+    }
+    this.change(() => pages);
+    await this.flush();
   }
 
   private getCurrentDocumentIdFromUrl(): string | null {

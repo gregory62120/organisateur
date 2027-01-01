@@ -107,10 +107,8 @@ export class SearchService {
     ];
   }
 
-  /** Les pages de document ne sont chargées que quand on ouvre l'onglet Documents : on les charge au besoin. */
+  /** Attend que les pages de document soient chargées (elles le sont à l'ouverture du projet). */
   async ensureDocumentsLoaded(): Promise<void> {
-    if (this.documents.allPages().length === 0) {
-      await this.documents.loadDocumentFromStorage();
-    }
+    await this.documents.ensureLoaded();
   }
 }
