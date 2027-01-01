@@ -598,7 +598,14 @@ export class AngularTiptapEditorComponent implements AfterViewInit, OnDestroy {
             return;
           }
 
-          editor.commands.setContent(content, { emitUpdate: false });
+          // Le dernier contenu émis n'est plus celui affiché : sans cela, y revenir serait ignoré.
+          this.lastEmittedHtml = null;
+          // Hors historique : « Annuler » ne doit pas faire réapparaître un autre document.
+          editor
+            .chain()
+            .setMeta('addToHistory', false)
+            .setContent(content, { emitUpdate: false })
+            .run();
         });
       },
       { allowSignalWrites: true },

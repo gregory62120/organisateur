@@ -23,6 +23,11 @@ export class TaskService {
   /** Vrai tant qu'une écriture de tasks.json est en cours. */
   readonly saving = this.store.saving;
 
+  /** Vrai si tasks.json existe mais n'a pas pu être lu. */
+  get unreadable(): boolean {
+    return this.store.unreadable;
+  }
+
   constructor() {
     effect(() => {
       if (this.storage.projectOpened() > 0) {

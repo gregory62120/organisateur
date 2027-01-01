@@ -32,8 +32,8 @@ export class StorageService {
     return root;
   }
 
-  async write(path: string, content: string): Promise<void> {
-    const root = this.getRoot();
+  /** Écrit dans le projet ouvert, ou dans `root` si l'écriture concerne un projet précis. */
+  async write(path: string, content: string, root = this.getRoot()): Promise<void> {
     if (!root) {
       return;
     }
@@ -45,9 +45,12 @@ export class StorageService {
 
     try {
       await writer.write(content);
-    } finally {
-      await writer.close();
+    } catch (error) {
+      // Fermer validerait un fichier vide ou partiel : on abandonne, l'ancien contenu reste en place.
+      await writer.abort().catch(() => undefined);
+      throw error;
     }
+    await writer.close();
   }
 
   async read(path: string): Promise<string | undefined> {

@@ -1,13 +1,4 @@
-import {
-  Component,
-  computed,
-  effect,
-  inject,
-  OnInit,
-  signal,
-  untracked,
-  WritableSignal,
-} from '@angular/core';
+import { Component, computed, effect, inject, OnInit, untracked } from '@angular/core';
 import { DocumentService } from '../../../core/services/document.service';
 import { EditorComponent } from '../../editor/editor';
 import { FormsModule } from '@angular/forms';
@@ -27,14 +18,21 @@ export class DocumentManagerComponent implements OnInit {
   private readonly storage = inject(StorageService);
   private modal = inject(PopupService);
   private readonly router = inject(Router);
-  private isInitialize: boolean = true;
+
+  readonly status = this.service.status;
+  readonly error = this.service.error;
+  /** Page affichée ; absente si elle n'existe pas, pour ne rien laisser saisir dans le vide. */
+  readonly pageId = computed(() => this.service.documents()[0]?.id);
+
+  private readonly pageMissing = computed(() => this.service.documents().length === 0);
 
   constructor() {
-    // Se réactualiser quand un projet est ouvert
+    // Choisit la page à afficher dès que les documents sont chargés, et à nouveau si la page
+    // affichée disparaît (changement de projet, synchronisation entrante).
     effect(() => {
-      const count = this.storage.projectOpened();
-      if (count > 0) {
-        this.reloadDocuments();
+      this.pageMissing();
+      if (this.status() === 'ready') {
+        untracked(() => this.service.refreshRootPage());
       }
     });
   }
@@ -71,31 +69,18 @@ export class DocumentManagerComponent implements OnInit {
   });
 
   ngOnInit() {
-    this.init();
-  }
-
-  private async init(): Promise<void> {
     if (!this.storage.getRoot()) {
       this.modal.openPopup();
-      return;
     }
-    await this.reloadDocuments();
-    this.isInitialize = false;
   }
 
-  private async reloadDocuments(): Promise<void> {
-    await this.service.loadDocumentFromStorage();
-    await this.service.refreshRootPage();
+  retry(): void {
+    void this.service.load();
   }
 
-  onContentChange(content: unknown): void {
-    if (this.isInitialize) {
-      return;
+  onContentChange(pageId: string, content: unknown): void {
+    if (typeof content === 'string') {
+      this.service.updateContent(pageId, content);
     }
-    if (typeof content !== 'string') {
-      return;
-    }
-
-    this.service.updateContent(content);
   }
 }

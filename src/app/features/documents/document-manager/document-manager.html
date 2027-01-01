@@ -13,4 +13,24 @@
 
 <h1>Espace de travail</h1>
 
-<app-editor [content]="content()" (contentChange)="onContentChange($event)"></app-editor>
+@if (status() === 'error') {
+  <div class="unreadable" role="alert">
+    <span class="material-symbols-outlined">error</span>
+    <div>
+      <strong>Vos documents n'ont pas pu être chargés</strong>
+      <p>{{ error() }}</p>
+      <p>
+        Réessayez, remettez une copie du fichier dans le dossier du projet, ou récupérez la
+        sauvegarde avec « Synchroniser (entrant) ».
+      </p>
+      <button type="button" (click)="retry()">Réessayer</button>
+    </div>
+  </div>
+} @else if (status() === 'ready') {
+  <!-- Un éditeur par page : ni le contenu ni l'historique d'annulation ne passent d'une page à l'autre. -->
+  @for (id of [pageId()]; track id) {
+    @if (id) {
+      <app-editor [content]="content()" (contentChange)="onContentChange(id, $event)"></app-editor>
+    }
+  }
+}
