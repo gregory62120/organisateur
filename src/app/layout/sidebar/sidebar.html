@@ -3,30 +3,76 @@
   <span class="brand-name">TaskFlow</span>
 </div>
 
-<nav class="menu">
+<nav
+  #nav
+  class="menu"
+  [class.animated]="animated()"
+  [style.--tab-y.px]="tab()?.top ?? 0"
+  [style.--tab-h.px]="tab()?.height ?? 0"
+>
   @for (item of menu(); track item.url) {
     @if (item.url === '/search') {
-      <app-search-bar />
+      <app-search-bar [compact]="collapsed()" />
     } @else {
-      <a [routerLink]="item.url" routerLinkActive="active">
+      <a
+        [routerLink]="item.url"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (isActiveChange)="onActiveChange()"
+        [matTooltip]="item.label"
+        [matTooltipDisabled]="!collapsed()"
+        matTooltipPosition="right"
+      >
         <span class="material-symbols-outlined">{{ item.icon }}</span>
         <span class="label">{{ item.label }}</span>
       </a>
     }
+  }
+
+  @if (tab()) {
+    <span class="tab" aria-hidden="true"></span>
+    <!-- Copie des libellés en foncé, visible seulement à travers l'onglet : les textes qu'il
+         survole restent lisibles pendant tout le glissement. -->
+    <div class="menu-ink" aria-hidden="true">
+      @for (item of menu(); track item.url) {
+        @if (item.url === '/search') {
+          <span class="search-gap"></span>
+        } @else {
+          <span class="item">
+            <span class="material-symbols-outlined">{{ item.icon }}</span>
+            <span class="label">{{ item.label }}</span>
+          </span>
+        }
+      }
+    </div>
   }
 </nav>
 
 <div class="sync-actions">
   <span class="section">GitHub</span>
 
-  <a href="#" (click)="$event.preventDefault(); synchronize()" [class.disabled]="syncing()">
+  <a
+    href="#"
+    (click)="$event.preventDefault(); synchronize()"
+    [class.disabled]="syncing()"
+    matTooltip="Synchroniser (sortant)"
+    [matTooltipDisabled]="!collapsed()"
+    matTooltipPosition="right"
+  >
     <span class="material-symbols-outlined" [class.loading]="syncing()">
       {{ syncing() ? 'sync_problem' : 'cloud_upload' }}
     </span>
     <span class="label">{{ syncing() ? 'Synchronisation…' : 'Synchroniser (sortant)' }}</span>
   </a>
 
-  <a href="#" (click)="$event.preventDefault(); pullFromGithub()" [class.disabled]="pulling()">
+  <a
+    href="#"
+    (click)="$event.preventDefault(); pullFromGithub()"
+    [class.disabled]="pulling()"
+    matTooltip="Synchroniser (entrant)"
+    [matTooltipDisabled]="!collapsed()"
+    matTooltipPosition="right"
+  >
     <span class="material-symbols-outlined" [class.loading]="pulling()">
       {{ pulling() ? 'sync_problem' : 'cloud_download' }}
     </span>
