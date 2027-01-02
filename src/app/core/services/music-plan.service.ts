@@ -19,6 +19,9 @@ export class MusicPlanService {
 
   private store = new JsonFileStore<MusicSlot>(this.storage, MUSIC_PLAN_FILE);
 
+  /** Accès au fichier, pour la synchronisation et les copies de sauvegarde. */
+  readonly data = this.store;
+
   readonly slots = this.store.items;
 
   /** Message d'erreur de la dernière lecture / écriture de music-plan.json (null si tout va bien). */
@@ -62,11 +65,6 @@ export class MusicPlanService {
       return Promise.resolve();
     }
     return this.store.update((list) => list.filter((s) => s.trackId !== trackId));
-  }
-
-  /** Remplace la planification en mémoire, sans écrire (utilisé après une synchronisation entrante). */
-  updateSlots(content: MusicSlot[]) {
-    this.store.set(content);
   }
 
   load() {

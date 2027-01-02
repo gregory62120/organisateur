@@ -24,9 +24,7 @@ export function parsePages(json: string): DocumentPage[] {
 
 /** Vrai si aucune page ne contient quoi que ce soit (texte, image, dessin…). */
 export function isBlank(pages: DocumentPage[]): boolean {
-  return pages.every(
-    (page) => !(page.content ?? '').replace(/<\/?(p|br)\b[^>]*>|&nbsp;|\s/g, ''),
-  );
+  return pages.every((page) => !(page.content ?? '').replace(/<\/?(p|br)\b[^>]*>|&nbsp;|\s/g, ''));
 }
 
 /**
@@ -79,6 +77,38 @@ export class DocumentService {
   private readonly writing = signal(false);
 
   readonly saving = computed(() => this.dirty() || this.writing());
+
+  /** Accès au fichier, pour la synchronisation et les copies de sauvegarde. */
+  readonly data = {
+    items: () => this.documentsState(),
+    ready: async () => {
+      await this.ensureLoaded();
+      if (this.statusState() === 'error' && this.unreadable === undefined) {
+        // Le contenu n'est pas connu : on réessaie plutôt que de le traiter comme absent.
+        await this.load();
+        if (this.statusState() === 'error' && this.unreadable === undefined) {
+          throw new Error(this.errorState() ?? `${DOCUMENT_FILE} n'a pas pu être lu.`);
+        }
+      }
+      await this.flush();
+    },
+    isUnreadable: () => this.statusState() === 'error',
+    get unreadable(): boolean {
+      return this.isUnreadable();
+    },
+    isMissing: () => this.wasMissing,
+    get missing(): boolean {
+      return this.isMissing();
+    },
+    synced: () => {
+      this.wasMissing = false;
+    },
+    error: () => this.errorState(),
+    restore: (pages: DocumentPage[]) => this.replaceAll(pages),
+  };
+
+  /** Le fichier était absent à l'ouverture du projet. */
+  private wasMissing = false;
 
   /** Projet d'où viennent les pages en mémoire. */
   private root?: FileSystemDirectoryHandle;
@@ -181,6 +211,7 @@ export class DocumentService {
     let content: string | undefined;
     let failure: string | null = null;
     let pages: DocumentPage[] = [];
+    let missing = false;
     try {
       content = await this.readFile();
       pages = parsePages(content);
@@ -190,6 +221,8 @@ export class DocumentService {
           content === undefined
             ? `${DOCUMENT_FILE} n'a pas pu être lu. Il n'a pas été modifié.`
             : `${DOCUMENT_FILE} est ${content.trim() ? 'abîmé' : 'vide'}. Il n'a pas été modifié.`;
+      } else {
+        missing = true;
       }
       // Fichier absent : nouveau projet, il sera créé à la première écriture.
     }
@@ -198,6 +231,7 @@ export class DocumentService {
       return;
     }
     this.root = root;
+    this.wasMissing = missing;
     this.dirty.set(false);
     this.unreadable = failure ? content : undefined;
     this.documentsState.set(pages);
@@ -343,6 +377,7 @@ export class DocumentService {
       this.unreadable = undefined;
       this.statusState.set('ready');
     }
+    this.wasMissing = false;
     this.change(() => pages);
     await this.flush();
   }

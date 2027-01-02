@@ -1,0 +1,124 @@
+<div>
+  <h2 id="sync-title">
+    {{
+      conflicts.length
+        ? 'Des changements existent des deux côtés'
+        : 'Beaucoup d’éléments ont disparu'
+    }}
+  </h2>
+  @if (remoteDate) {
+    <p class="intro">Dernière modification de la sauvegarde GitHub : {{ remoteDate }}.</p>
+  }
+</div>
+
+@if (review.changes) {
+  <div class="merged">
+    <span class="material-symbols-outlined">check_circle</span>
+    <div>
+      <strong>
+        {{
+          review.changes > 1
+            ? review.changes + ' changements seront réunis automatiquement'
+            : '1 changement sera réuni automatiquement'
+        }}
+      </strong>
+      <br />{{ merged }}
+    </div>
+  </div>
+}
+
+@for (deletion of deletions; track deletion.id) {
+  <fieldset>
+    <legend>
+      <span class="material-symbols-outlined warn">warning</span>
+      {{ deletion.what }} en moins {{ deletion.where }} : que faire ?
+    </legend>
+    <div class="sides">
+      <label class="side" [class.on]="choices()[deletion.id] !== 'delete'">
+        <span class="who">
+          <input
+            type="radio"
+            [name]="deletion.id"
+            [checked]="choices()[deletion.id] !== 'delete'"
+            (change)="choose(deletion.id, 'local')"
+          />
+          Tout garder
+        </span>
+        <span>Si c’est un accident. Tout sera remis {{ deletion.where }}.</span>
+      </label>
+      <label class="side" [class.on]="choices()[deletion.id] === 'delete'">
+        <span class="who">
+          <input
+            type="radio"
+            [name]="deletion.id"
+            [checked]="choices()[deletion.id] === 'delete'"
+            (change)="choose(deletion.id, 'delete')"
+          />
+          Supprimer
+        </span>
+        <span>Si c’est voulu.</span>
+      </label>
+    </div>
+  </fieldset>
+}
+
+@if (conflicts.length) {
+  <div class="question">
+    <strong>
+      {{
+        conflicts.length > 1
+          ? conflicts.length + ' éléments ont été modifiés des deux côtés : lequel garder ?'
+          : '1 élément a été modifié des deux côtés : lequel garder ?'
+      }}
+    </strong>
+    @if (conflicts.length > 1) {
+      <div class="shortcuts">
+        <button type="button" (click)="chooseAll()">Les plus récents</button>
+        <button type="button" (click)="chooseAll('local')">Tous d’ici</button>
+        <button type="button" (click)="chooseAll('remote')">Tous de GitHub</button>
+      </div>
+    }
+  </div>
+
+  @for (conflict of conflicts; track conflict.id) {
+    <fieldset>
+      <legend>
+        <span class="material-symbols-outlined">{{ conflict.icon }}</span>
+        {{ conflict.title }}
+      </legend>
+      <div class="sides">
+        @for (card of conflict.sides; track card.side) {
+          <label class="side" [class.on]="choices()[conflict.id] === card.side">
+            <span class="who">
+              <input
+                type="radio"
+                [name]="conflict.id"
+                [checked]="choices()[conflict.id] === card.side"
+                (change)="choose(conflict.id, card.side)"
+              />
+              {{ card.who }}
+              <small>{{ card.when }}</small>
+            </span>
+            @if (card.status) {
+              <span>{{ card.status }}</span>
+            }
+            @for (line of card.lines; track line.label) {
+              <span
+                >{{ line.label }} : {{ line.before }}<mark>{{ line.mark }}</mark
+                >{{ line.after }}</span
+              >
+            }
+          </label>
+        }
+      </div>
+    </fieldset>
+  }
+}
+
+<div class="actions">
+  <span class="spacer note">Une copie des données d’ici sera faite avant.</span>
+  <button type="button" class="btn-secondary" (click)="close()">Annuler</button>
+  <button type="button" class="btn-primary" (click)="confirm()">
+    {{ review.push ? 'Réunir et envoyer' : 'Réunir' }}
+  </button>
+</div>

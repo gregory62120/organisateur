@@ -88,11 +88,11 @@ describe('EventService', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
-  it('remplace les évènements en mémoire sans écrire', () => {
-    service.updateEvents([event('z')]);
+  it('remplace les évènements et les écrit dans le fichier', async () => {
+    await service.data.restore([event('z')]);
 
     expect(service.eventsSignal().map((e) => e.id)).toEqual(['z']);
-    expect(write).not.toHaveBeenCalled();
+    expect(write).toHaveBeenCalled();
   });
 
   it('crée un évènement d’une heure quand on donne l’heure de départ', () => {

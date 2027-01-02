@@ -93,10 +93,10 @@ describe('MusicPlanService', () => {
     expect(service.slots()).toEqual([]);
   });
 
-  it('remplace la planification en mémoire sans écrire', () => {
-    service.updateSlots([{ id: 'z', trackId: 't', date: '2026-10-30', startTime: '10:00' }]);
+  it('remplace la planification et l’écrit dans le fichier', async () => {
+    await service.data.restore([{ id: 'z', trackId: 't', date: '2026-10-30', startTime: '10:00' }]);
 
     expect(service.slots()).toHaveLength(1);
-    expect(files.has('music-plan.json')).toBe(false);
+    expect(files.has('music-plan.json')).toBe(true);
   });
 });

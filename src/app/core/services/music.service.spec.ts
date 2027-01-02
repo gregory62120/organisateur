@@ -174,10 +174,10 @@ describe('MusicService', () => {
     expect(service.tracks()).toEqual([]);
   });
 
-  it('remplace la playlist en mémoire sans écrire', () => {
-    service.updateTracks([{ id: 'z', videoId: 'zzzzzzzzzzz', title: 'Z', addedAt: '' }]);
+  it('remplace la playlist et l’écrit dans le fichier', async () => {
+    await service.data.restore([{ id: 'z', videoId: 'zzzzzzzzzzz', title: 'Z', addedAt: '' }]);
 
     expect(service.tracks()).toHaveLength(1);
-    expect(files.has('music.json')).toBe(false);
+    expect(files.has('music.json')).toBe(true);
   });
 });

@@ -14,7 +14,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { SearchBar } from '../search-bar/search-bar';
 import { GithubTokenService } from '../../core/services/github-token.service';
-import { GithubSyncService } from '../../core/services/github-sync.service';
+import { GithubSyncService, SyncResult } from '../../core/services/github-sync.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { StorageService } from '../../core/services/storage.service';
@@ -157,9 +157,7 @@ export class Sidebar {
     }
 
     try {
-      await this.githubSync.sync(token);
-
-      alert('Synchronisation terminée.');
+      this.report(await this.githubSync.sync(token));
     } catch (error) {
       console.error(error);
 
@@ -176,18 +174,14 @@ export class Sidebar {
         return;
       }
 
-      let documentsKept = false;
+      let result: SyncResult;
       try {
-        ({ documentsKept } = await this.githubSync.pull(token));
+        result = await this.githubSync.pull(token);
       } catch (error) {
         this.offerToForget(token, error);
         throw error;
       }
-      alert(
-        documentsKept
-          ? 'Récupération terminée, sauf les documents : la sauvegarde GitHub n’en contient aucun, les vôtres sont conservés.'
-          : 'Récupération terminée.',
-      );
+      this.report(result);
     } catch (error) {
       console.error('Erreur lors de la récupération GitHub', error);
       // Sur tablette il n'y a pas de console : l'échec doit être visible.
@@ -195,6 +189,20 @@ export class Sidebar {
         `La récupération depuis GitHub a échoué : ${error instanceof Error ? error.message : error}`,
       );
     }
+  }
+
+  private report({ cancelled, received, sent, pushed }: SyncResult) {
+    if (cancelled) {
+      return;
+    }
+    const lines = [
+      received.length ? `Repris de GitHub : ${received.join(', ')}.` : '',
+      sent.length ? `Envoyé : ${sent.join(', ')}.` : '',
+    ].filter(Boolean);
+    if (!lines.length && !pushed) {
+      lines.push('Tout était déjà à jour.');
+    }
+    alert(['Synchronisation terminée.', ...lines].join('\n'));
   }
 
   /** Si GitHub refuse le token mémorisé (401), on propose de l'oublier pour ne pas le reproposer. */
