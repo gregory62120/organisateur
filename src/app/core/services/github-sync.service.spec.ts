@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { DocumentService } from './document.service';
 import { GithubSyncService } from './github-sync.service';
 import { StorageService } from './storage.service';
+import { SubBoardService } from './sub-board.service';
 
 const full = JSON.stringify([{ id: 'a', parentId: null, title: 'A', content: '<p>A</p>' }]);
 
@@ -12,6 +13,7 @@ describe('GithubSyncService, documents', () => {
   let files: Map<string, string>;
   let remote: string | null;
   let blobs: string[];
+  let subBoards: string;
   let sync: GithubSyncService;
   let documents: DocumentService;
 
@@ -48,13 +50,15 @@ describe('GithubSyncService, documents', () => {
 
   beforeEach(() => {
     blobs = [];
+    subBoards = '[]';
     remote = full;
     vi.stubGlobal('fetch', async (url: string, options?: RequestInit) => {
       if (url.endsWith('/git/blobs')) {
         blobs.push(JSON.parse(options!.body as string).content);
       }
       if (url.includes('/contents/')) {
-        const body = url.includes('document.json') ? remote : '[]';
+        const other = url.includes('sub-kanbans.json') ? subBoards : '[]';
+        const body = url.includes('document.json') ? remote : other;
         return body === null ? new Response('', { status: 404 }) : new Response(body);
       }
       return new Response(JSON.stringify({ sha: 's', object: { sha: 's' }, tree: { sha: 's' } }));
@@ -100,5 +104,19 @@ describe('GithubSyncService, documents', () => {
     start('');
     expect(await sync.pull('t')).toEqual({ documentsKept: false });
     expect(JSON.parse(files.get('document.json')!)[0].content).toBe('<p>A</p>');
+  });
+
+  it('envoie et récupère les sous-kanbans', async () => {
+    const boards = [{ id: 'b', name: 'Site', color: '#000', tags: ['ui'], columns: [] }];
+    start(full);
+    // Laisse finir le chargement du projet, qui remplirait sinon la liste après coup.
+    await new Promise((resolve) => setTimeout(resolve));
+    await TestBed.inject(SubBoardService).replaceAll(boards);
+    await sync.sync('t');
+    expect(blobs.map((blob) => JSON.parse(blob))).toContainEqual(boards);
+
+    subBoards = JSON.stringify([{ ...boards[0], name: 'Distant' }]);
+    await sync.pull('t');
+    expect(TestBed.inject(SubBoardService).boards()[0].name).toBe('Distant');
   });
 });

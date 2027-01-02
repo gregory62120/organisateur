@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { LayoutService } from '../../core/services/layout.service';
+import { SubBoardService } from '../../core/services/sub-board.service';
 import { SummaryService } from '../../core/services/summary.service';
 import { MusicPlanService } from '../../core/services/music-plan.service';
 import { MusicService } from '../../core/services/music.service';
@@ -34,6 +35,8 @@ export class MainLayout {
 
   private readonly summaryService = inject(SummaryService);
 
+  private readonly subBoardService = inject(SubBoardService);
+
   /** Première erreur de lecture / écriture, qu'elle vienne de document.json, tasks.json, events.json, music.json, music-plan.json ou summaries.json. */
   readonly error = computed(
     () =>
@@ -42,7 +45,8 @@ export class MainLayout {
       this.eventService.error() ??
       this.musicService.error() ??
       this.musicPlanService.error() ??
-      this.summaryService.error(),
+      this.summaryService.error() ??
+      this.subBoardService.error(),
   );
 
   readonly saving = computed(
@@ -52,7 +56,8 @@ export class MainLayout {
       this.eventService.saving() ||
       this.musicService.saving() ||
       this.musicPlanService.saving() ||
-      this.summaryService.saving(),
+      this.summaryService.saving() ||
+      this.subBoardService.saving(),
   );
 
   async openProject(): Promise<void> {

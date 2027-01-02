@@ -26,6 +26,45 @@
     </button>
   </section>
 } @else {
+  <div class="boards">
+    <nav class="tabs" aria-label="Tableaux">
+      <button
+        type="button"
+        class="tab"
+        [class.on]="!board()"
+        [attr.aria-current]="board() ? null : 'page'"
+        (click)="subBoards.show(null)"
+      >
+        <span class="material-symbols-outlined">view_kanban</span>
+        Principal
+        <span class="tab-count">{{ tabs().main }}</span>
+      </button>
+      @for (tab of tabs().boards; track tab.board.id) {
+        <button
+          type="button"
+          class="tab"
+          [class.on]="tab.board.id === board()?.id"
+          [attr.aria-current]="tab.board.id === board()?.id ? 'page' : null"
+          (click)="subBoards.show(tab.board.id)"
+        >
+          <span class="tab-dot" [style.background]="tab.board.color"></span>
+          {{ tab.board.name }}
+          <span class="tab-count">{{ tab.count }}</span>
+        </button>
+      }
+      <button type="button" class="tab" (click)="addSubBoard()">
+        <span class="material-symbols-outlined">add</span>
+        Sous-kanban
+      </button>
+    </nav>
+    @if (board()) {
+      <button type="button" class="configure" (click)="configure()">
+        <span class="material-symbols-outlined">tune</span>
+        Configurer
+      </button>
+    }
+  </div>
+
   <div class="toolbar">
     <label class="search">
       <span class="material-symbols-outlined">search</span>
@@ -86,33 +125,47 @@
     }
   </div>
 
-  <div class="board" cdkDropListGroup>
-    @for (column of columns; track column.status) {
-      <section class="column" [attr.data-tone]="column.tone">
+  <div
+    class="board"
+    [class.sub]="!!board()"
+    [style.--columns]="columns().length"
+    cdkDropListGroup
+  >
+    @for (column of columns(); track column.id) {
+      <section class="column" [attr.data-tone]="tones[column.status]">
         <header class="column-head">
           <span class="dot"></span>
           <h2>{{ column.name }}</h2>
-          <span class="count">{{ byStatus()[column.status].length }}</span>
+          <span class="count">{{ byColumn()[column.id].length }}</span>
           <button
             type="button"
             class="head-add"
             [attr.aria-label]="'Ajouter une tâche dans ' + column.name"
-            (click)="addTask(column.status)"
+            (click)="addTask(column.id)"
           >
             <span class="material-symbols-outlined">add</span>
           </button>
         </header>
 
+        @if (board()) {
+          <p class="linked">
+            <span class="material-symbols-outlined">subdirectory_arrow_right</span>
+            {{ statusLabels[column.status] }} dans le principal
+          </p>
+        }
+
         <div
           class="tasks"
           cdkDropList
-          [cdkDropListData]="byStatus()[column.status]"
-          (cdkDropListDropped)="drop($event, column.status)"
+          [cdkDropListData]="byColumn()[column.id]"
+          (cdkDropListDropped)="drop($event, column.id)"
         >
-          @for (task of byStatus()[column.status]; track task.id) {
+          @for (task of byColumn()[column.id]; track task.id) {
             <div class="task-wrapper" cdkDrag [cdkDragData]="task">
               <app-task-card
                 [task]="task"
+                [places]="places().get(task.id) ?? noPlaces"
+                (placeOpened)="subBoards.show($event)"
                 (opened)="open(task)"
                 (removed)="remove(task)"
                 (sprintToggled)="toggleSprint(task)"
@@ -126,7 +179,7 @@
           }
         </div>
 
-        <button type="button" class="add" (click)="addTask(column.status)">
+        <button type="button" class="add" (click)="addTask(column.id)">
           <span class="material-symbols-outlined">add</span>
           Ajouter une tâche
         </button>

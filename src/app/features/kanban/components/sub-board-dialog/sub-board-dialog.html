@@ -1,0 +1,121 @@
+<header class="head">
+  <h2 class="heading">{{ data.isNew ? 'Nouveau sous-kanban' : 'Configurer le sous-kanban' }}</h2>
+  <button type="button" class="icon-btn" title="Fermer" (click)="close()">
+    <span class="material-symbols-outlined">close</span>
+  </button>
+</header>
+
+<p class="lead">
+  Les tâches portant une de ces étiquettes apparaissent ici et restent dans le kanban principal.
+</p>
+
+<label>
+  <span>Nom</span>
+  <input
+    type="text"
+    class="field"
+    placeholder="Refonte du site"
+    [value]="name()"
+    (input)="name.set($any($event.target).value)"
+  />
+</label>
+
+<div class="colors" role="group" aria-label="Couleur">
+  @for (c of colors; track c; let i = $index) {
+    <button
+      type="button"
+      [style.background]="c"
+      [class.on]="c === color()"
+      [attr.aria-label]="'Couleur ' + (i + 1)"
+      [attr.aria-pressed]="c === color()"
+      (click)="color.set(c)"
+    ></button>
+  }
+</div>
+
+<div class="tags-field">
+  <span class="label">Étiquettes</span>
+  <div class="tags">
+    @for (tag of tags(); track tag) {
+      <span class="tag">
+        {{ tag }}
+        <button type="button" [attr.aria-label]="'Retirer ' + tag" (click)="removeTag(tag)">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </span>
+    }
+    <input
+      type="text"
+      list="sub-board-tags"
+      placeholder="Ajouter une étiquette (Entrée)"
+      [value]="newTag()"
+      (input)="newTag.set($any($event.target).value)"
+      (keydown.enter)="$event.preventDefault(); addTag()"
+    />
+    <datalist id="sub-board-tags">
+      @for (tag of suggestions(); track tag) {
+        <option [value]="tag"></option>
+      }
+    </datalist>
+  </div>
+</div>
+
+<div class="columns-field">
+  <span class="label">Colonnes, et statut correspondant dans le kanban principal</span>
+  <div cdkDropList (cdkDropListDropped)="reorder($event)">
+    @for (column of columns(); track column.id) {
+      <div class="column-row" cdkDrag cdkDragLockAxis="y">
+        <span class="material-symbols-outlined handle" cdkDragHandle title="Déplacer">
+          drag_indicator
+        </span>
+        <input
+          type="text"
+          class="field"
+          aria-label="Nom de la colonne"
+          placeholder="Nom de la colonne"
+          [value]="column.name"
+          (input)="updateColumn(column.id, { name: $any($event.target).value })"
+        />
+        <span class="material-symbols-outlined">arrow_forward</span>
+        <span class="status">
+          <span class="dot" [style.background]="statusColors[column.status]"></span>
+          <select
+            [attr.aria-label]="'Statut de ' + (column.name || 'la colonne')"
+            (change)="updateColumn(column.id, { status: $any($event.target).value })"
+          >
+            @for (s of statuses; track s) {
+              <option [value]="s" [selected]="s === column.status">{{ statusLabels[s] }}</option>
+            }
+          </select>
+        </span>
+        <button
+          type="button"
+          class="icon-btn"
+          title="Supprimer la colonne"
+          [disabled]="columns().length === 1"
+          (click)="removeColumn(column.id)"
+        >
+          <span class="material-symbols-outlined">delete</span>
+        </button>
+      </div>
+    }
+  </div>
+  <button type="button" class="add-column" (click)="addColumn()">
+    <span class="material-symbols-outlined">add</span>
+    Ajouter une colonne
+  </button>
+</div>
+
+<footer class="actions">
+  @if (!data.isNew) {
+    <button type="button" class="btn-danger" (click)="remove()">
+      <span class="material-symbols-outlined">delete</span>
+      Supprimer
+    </button>
+  }
+  <span class="missing">{{ missing() }}</span>
+  <button type="button" class="btn-secondary" (click)="close()">Annuler</button>
+  <button type="button" class="btn-primary" [disabled]="!!missing()" (click)="save()">
+    {{ data.isNew ? 'Créer' : 'Enregistrer' }}
+  </button>
+</footer>
