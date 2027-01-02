@@ -43,6 +43,18 @@ export function uniqueAssignees(tasks: Task[]): string[] {
     .sort((a, b) => a.localeCompare(b));
 }
 
+/** Étiquettes distinctes, triées par ordre alphabétique. */
+export function uniqueTags(tasks: Task[]): string[] {
+  return [...new Set(tasks.flatMap((t) => t.tags ?? []))].sort((a, b) => a.localeCompare(b));
+}
+
+/** Après un changement de statut, la colonne choisie auparavant dans les sous-kanbans ne vaut plus. */
+export function forgetBoardColumns(previous: Task, next: Task): Task {
+  return previous.status !== next.status && next.boardColumns
+    ? { ...next, boardColumns: undefined }
+    : next;
+}
+
 /**
  * Tient à jour la date de fin : posée quand la tâche passe à « Terminé », retirée quand elle en sort,
  * conservée sinon. `previous` est l'état avant la modification (absent pour une nouvelle tâche).

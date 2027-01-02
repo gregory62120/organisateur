@@ -1,7 +1,7 @@
 import { effect, inject, Injectable, untracked } from '@angular/core';
 
 import { Task } from '../models/task.model';
-import { trackCompletion } from '../models/task-state';
+import { forgetBoardColumns, trackCompletion } from '../models/task-state';
 import { JsonFileStore } from './json-file-store';
 import { StorageService } from './storage.service';
 
@@ -43,7 +43,12 @@ export class TaskService {
   update(task: Task) {
     return this.store.update((list) =>
       list.map((t) =>
-        t.id === task.id ? trackCompletion(t, { ...task, updatedAt: new Date().toISOString() }) : t,
+        t.id === task.id
+          ? trackCompletion(
+              t,
+              forgetBoardColumns(t, { ...task, updatedAt: new Date().toISOString() }),
+            )
+          : t,
       ),
     );
   }
@@ -60,7 +65,12 @@ export class TaskService {
   move(id: string, status: Task['status']) {
     return this.store.update((list) =>
       list.map((t) =>
-        t.id === id ? trackCompletion(t, { ...t, status, updatedAt: new Date().toISOString() }) : t,
+        t.id === id
+          ? trackCompletion(
+              t,
+              forgetBoardColumns(t, { ...t, status, updatedAt: new Date().toISOString() }),
+            )
+          : t,
       ),
     );
   }
@@ -68,8 +78,14 @@ export class TaskService {
   /**
    * Déplace une tâche dans une colonne à une position donnée.
    * `index` est la position dans la colonne de destination (tâche déplacée exclue).
+   * `board` précise la colonne choisie dans un sous-kanban.
    */
-  moveTo(id: string, status: Task['status'], index: number) {
+  moveTo(
+    id: string,
+    status: Task['status'],
+    index: number,
+    board?: { id: string; column: string },
+  ) {
     const list = this.tasksSignal();
     const task = list.find((t) => t.id === id);
     if (!task) {
@@ -78,9 +94,10 @@ export class TaskService {
 
     const others = list.filter((t) => t.id !== id);
     const column = others.filter((t) => t.status === status);
+    const kept = forgetBoardColumns(task, { ...task, status });
     const moved = trackCompletion(task, {
-      ...task,
-      status,
+      ...kept,
+      ...(board ? { boardColumns: { ...kept.boardColumns, [board.id]: board.column } } : {}),
       updatedAt: task.status === status ? task.updatedAt : new Date().toISOString(),
     });
 

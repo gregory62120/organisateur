@@ -70,6 +70,12 @@ export interface Task {
 
   archivedAt?: string;
 
+  /**
+   * Colonne choisie dans chaque sous-kanban (id du sous-kanban → id de la colonne). Utile quand
+   * plusieurs colonnes correspondent au même statut ; oublié dès que le statut change.
+   */
+  boardColumns?: Record<string, string>;
+
   /** Date à laquelle la tâche a été prise en charge pour la première fois (passée « En cours »). */
   startedAt?: string;
 

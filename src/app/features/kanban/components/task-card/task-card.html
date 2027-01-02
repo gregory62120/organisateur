@@ -39,6 +39,20 @@
     <span class="status-chip" [attr.data-status]="task().status">{{ statusLabel() }}</span>
   }
 
+  @for (place of places(); track place.boardId) {
+    <button
+      type="button"
+      class="place"
+      [style.--c]="place.color"
+      [title]="'Ouvrir le sous-kanban ' + place.board"
+      (click)="openPlace($event, place.boardId)"
+      (keydown.enter)="$event.stopPropagation()"
+    >
+      <span class="dot"></span>
+      <span class="place-text">{{ place.board }} › {{ place.column }}</span>
+    </button>
+  }
+
   @if (task().tags?.length) {
     <ul class="tags">
       @for (tag of task().tags; track tag) {

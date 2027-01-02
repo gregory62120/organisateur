@@ -2,8 +2,10 @@ import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SubBoard } from '../../core/models/sub-board';
 import { Task } from '../../core/models/task.model';
 import { StorageService } from '../../core/services/storage.service';
+import { SubBoardService } from '../../core/services/sub-board.service';
 import { TaskService } from '../../core/services/task.service';
 import { KanbanComponent } from './kanban';
 import { TaskDialogService } from './services/task-dialog.service';
@@ -34,13 +36,17 @@ describe('KanbanComponent', () => {
     delete: vi.fn(),
     createEmpty: () => makeTask('new', { title: 'Nouvelle tâche' }),
   };
-  const dialogs = { openTask: vi.fn(), openSubtask: vi.fn() };
+  const dialogs = { openTask: vi.fn(), openSubtask: vi.fn(), openSubBoard: vi.fn() };
+  const boards = signal<SubBoard[]>([]);
+  const active = signal<SubBoard | undefined>(undefined);
   const storage = { isOpen: signal(true), root: signal({ name: 'Mon projet' }) };
 
   let kanban: KanbanComponent;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    boards.set([]);
+    active.set(undefined);
     vi.stubGlobal(
       'confirm',
       vi.fn(() => true),
@@ -56,6 +62,7 @@ describe('KanbanComponent', () => {
       providers: [
         { provide: TaskService, useValue: taskService },
         { provide: StorageService, useValue: storage },
+        { provide: SubBoardService, useValue: { boards, active, show: vi.fn() } },
         { provide: TaskDialogService, useValue: dialogs },
       ],
     });
@@ -64,8 +71,8 @@ describe('KanbanComponent', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  const ids = (status: keyof ReturnType<KanbanComponent['byStatus']>) =>
-    kanban.byStatus()[status].map((t) => t.id);
+  const ids = (status: keyof ReturnType<KanbanComponent['byColumn']>) =>
+    kanban.byColumn()[status].map((t) => t.id);
 
   it('répartit les tâches par colonne', () => {
     expect(ids('TODO')).toEqual(['a', 'b', 'd']);
@@ -126,7 +133,7 @@ describe('KanbanComponent', () => {
 
     it('ne modifie pas la liste du service', () => {
       kanban.sort.set('title');
-      kanban.byStatus();
+      kanban.byColumn();
       expect(tasks().map((t) => t.id)).toEqual(['a', 'b', 'c', 'd']);
     });
   });
@@ -325,6 +332,60 @@ describe('KanbanComponent', () => {
       expect(taskService.update).toHaveBeenLastCalledWith(
         expect.objectContaining({ id: 'a', archived: false, archivedAt: undefined }),
       );
+    });
+  });
+
+  describe('sous-kanban', () => {
+    const board: SubBoard = {
+      id: 'site',
+      name: 'Site',
+      color: '#000',
+      tags: ['ui'],
+      columns: [
+        { id: 'idees', name: 'Idées', status: 'TODO' },
+        { id: 'maquette', name: 'Maquette', status: 'IN_PROGRESS' },
+        { id: 'integration', name: 'Intégration', status: 'IN_PROGRESS' },
+      ],
+    };
+    const dropEvent = (task: Task, currentIndex: number) =>
+      ({ item: { data: task }, currentIndex }) as unknown as CdkDragDrop<Task[]>;
+
+    beforeEach(() => {
+      boards.set([board]);
+      active.set(board);
+    });
+
+    it('n’affiche que les tâches étiquetées, dans les colonnes configurées', () => {
+      expect(kanban.columns().map((c) => c.name)).toEqual(['Idées', 'Maquette', 'Intégration']);
+      expect(ids('idees')).toEqual(['a', 'd']);
+      expect(kanban.tabs()).toMatchObject({ main: 4, boards: [{ count: 2 }] });
+    });
+
+    it('garde les tâches dans le principal, avec leur emplacement', () => {
+      active.set(undefined);
+
+      expect(ids('TODO')).toEqual(['a', 'b', 'd']);
+      expect(kanban.places().get('a')).toMatchObject([{ board: 'Site', column: 'Idées' }]);
+      expect(kanban.places().has('b')).toBe(false);
+    });
+
+    it('déplacer une carte change le statut principal et retient la colonne', () => {
+      kanban.drop(dropEvent(tasks()[0], 0), 'integration');
+
+      expect(taskService.moveTo).toHaveBeenCalledWith('a', 'IN_PROGRESS', 0, {
+        id: 'site',
+        column: 'integration',
+      });
+    });
+
+    it('une tâche créée ici reçoit l’étiquette et la colonne', () => {
+      kanban.addTask('integration');
+
+      expect(dialogs.openTask.mock.calls[0][0]).toMatchObject({
+        status: 'IN_PROGRESS',
+        tags: ['ui'],
+        boardColumns: { site: 'integration' },
+      });
     });
   });
 });

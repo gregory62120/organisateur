@@ -12,11 +12,123 @@
 
 .board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(250px, 1fr));
+  grid-template-columns: repeat(var(--columns), minmax(250px, 1fr));
   gap: 16px;
   align-items: start;
   overflow-x: auto;
   padding-bottom: 8px;
+
+  // Un sous-kanban a souvent plus de colonnes : un peu plus étroites, elles tiennent à l'écran.
+  &.sub {
+    grid-template-columns: repeat(var(--columns), minmax(210px, 1fr));
+  }
+}
+
+.boards {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--tf-border);
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--tf-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  .material-symbols-outlined {
+    font-size: 18px;
+  }
+
+  &:hover {
+    color: var(--tf-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tf-primary);
+    outline-offset: -2px;
+  }
+
+  &.on {
+    border-bottom-color: var(--tf-primary);
+    color: var(--tf-primary);
+
+    .tab-count {
+      background: var(--tf-primary-soft);
+      color: var(--tf-primary);
+    }
+  }
+}
+
+.tab-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.tab-count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--tf-border);
+  font-size: 11px;
+}
+
+.configure {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--tf-border);
+  border-radius: 10px;
+  background: var(--tf-surface);
+  color: var(--tf-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  .material-symbols-outlined {
+    font-size: 18px;
+  }
+
+  &:hover {
+    border-color: var(--tf-primary);
+    color: var(--tf-primary);
+  }
+}
+
+.linked {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -6px 0 0 20px;
+  font-size: 11px;
+  color: var(--tf-muted);
+
+  .material-symbols-outlined {
+    font-size: 14px;
+  }
 }
 
 .column {
