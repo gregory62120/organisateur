@@ -19,4 +19,10 @@ describe('Popup', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('sans projet connu, propose d’en ouvrir un', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Aucun projet ouvert');
+    expect(text).not.toContain('Reprendre');
+  });
 });
