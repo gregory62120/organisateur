@@ -36,11 +36,15 @@ describe('JsonFileStore', () => {
     expect(store.saving()).toBe(false);
   });
 
-  it('set modifie la liste sans écrire', () => {
-    store.set([{ id: 'a' }]);
+  it('restore remplace un fichier illisible en gardant une copie', async () => {
+    files.set('data.json', '[{"id"');
+    await store.load();
+    await store.restore([{ id: 'a' }]);
 
-    expect(store.items()).toEqual([{ id: 'a' }]);
-    expect(write).not.toHaveBeenCalled();
+    expect(JSON.parse(files.get('data.json')!)).toEqual([{ id: 'a' }]);
+    const copy = [...files.keys()].find((name) => name.startsWith('data.abime-'));
+    expect(files.get(copy!)).toBe('[{"id"');
+    expect(store.error()).toBeNull();
   });
 
   it('replace remplace la liste puis l’écrit', async () => {

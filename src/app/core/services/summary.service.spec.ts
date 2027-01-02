@@ -110,11 +110,11 @@ describe('SummaryService', () => {
     expect(files.get('summaries.json')).toBe('{pas du json');
   });
 
-  it('remplace les résumés en mémoire sans écrire', () => {
-    service.updateSummaries([service.createEmpty('A', stats)]);
+  it('remplace les résumés et les écrit dans le fichier', async () => {
+    await service.data.restore([service.createEmpty('A', stats)]);
 
     expect(service.summaries()).toHaveLength(1);
-    expect(files.has('summaries.json')).toBe(false);
+    expect(files.has('summaries.json')).toBe(true);
   });
 
   it('inclut tous les graphiques par défaut quand un instantané est fourni', () => {

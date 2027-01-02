@@ -2,11 +2,12 @@ import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { SettingsService } from '../../core/services/settings.service';
+import { BackupsComponent } from './backups/backups';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, BackupsComponent],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })

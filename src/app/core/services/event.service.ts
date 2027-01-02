@@ -14,6 +14,9 @@ export class EventService {
 
   private store = new JsonFileStore<ProjectEvent>(this.storage, EVENTS_FILE);
 
+  /** Accès au fichier, pour la synchronisation et les copies de sauvegarde. */
+  readonly data = this.store;
+
   readonly eventsSignal = this.store.items;
 
   /** Message d'erreur de la dernière lecture / écriture de events.json (null si tout va bien). */
@@ -41,11 +44,6 @@ export class EventService {
 
   delete(id: string) {
     return this.store.update((list) => list.filter((e) => e.id !== id));
-  }
-
-  /** Remplace les évènements en mémoire, sans écrire (utilisé après une synchronisation entrante). */
-  updateEvents(content: ProjectEvent[]) {
-    this.store.set(content);
   }
 
   load() {

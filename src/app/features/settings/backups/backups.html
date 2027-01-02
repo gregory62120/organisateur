@@ -1,0 +1,43 @@
+<div class="head">
+  <div>
+    <h2>Copies de sauvegarde</h2>
+    <p>
+      Faites automatiquement dans le dossier « sauvegardes » de votre projet, sur cet appareil. Les
+      {{ max }} dernières sont gardées.
+    </p>
+  </div>
+  <button type="button" class="primary" [disabled]="!isOpen() || service.busy()" (click)="create()">
+    <span class="material-symbols-outlined">add</span>Faire une copie
+  </button>
+</div>
+
+<p class="message" role="status">{{ message() }}</p>
+@if (service.error(); as error) {
+  <p class="message error" role="alert">{{ error }}</p>
+}
+
+@if (!isOpen()) {
+  <p class="empty">Ouvrez un projet pour voir ses copies.</p>
+} @else {
+  <ul>
+    @for (backup of service.backups(); track backup.name) {
+      <li>
+        <span class="material-symbols-outlined icon" [class.sync]="backup.reason === 'sync'">{{
+          reasons[backup.reason].icon
+        }}</span>
+        <div>
+          <strong>{{ moment(backup.date) }}</strong>
+          <small>{{ reasons[backup.reason].label }}</small>
+        </div>
+        <small class="details">{{ details(backup) }}</small>
+        <button type="button" [disabled]="service.busy()" (click)="restore(backup)">
+          <span class="material-symbols-outlined">history</span>Restaurer
+        </button>
+      </li>
+    } @empty {
+      <li class="empty">
+        {{ service.busy() ? 'Copie en cours…' : 'Aucune copie pour le moment.' }}
+      </li>
+    }
+  </ul>
+}

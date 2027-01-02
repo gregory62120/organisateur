@@ -29,15 +29,19 @@ export class JsonFileStore<T> {
 
   private writeBlocked = false;
 
+  /** Le fichier était absent ou vide à l'ouverture : ce qui y manque n'a pas été supprimé. */
+  get missing(): boolean {
+    return this.wasMissing;
+  }
+
+  private wasMissing = false;
+
+  private loading: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly storage: StorageService,
     private readonly file: string,
   ) {}
-
-  /** Remplace le contenu en mémoire, sans écrire. */
-  set(items: T[]) {
-    this.state.set(items);
-  }
 
   /** Modifie le contenu puis l'écrit dans le fichier. */
   update(change: (items: T[]) => T[]): Promise<void> {
@@ -51,13 +55,49 @@ export class JsonFileStore<T> {
     return this.save();
   }
 
-  async load() {
+  /**
+   * Remplace le contenu par celui d'une sauvegarde, puis l'écrit dans le fichier. Si le fichier en
+   * place est illisible, une copie en est gardée avant de le remplacer.
+   */
+  async restore(items: T[]): Promise<void> {
+    if (this.writeBlocked) {
+      const raw = await this.storage.read(this.file);
+      if (raw) {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        await this.storage.write(`${this.file.replace(/\.json$/, '')}.abime-${stamp}.json`, raw);
+      }
+      this.writeBlocked = false;
+    }
+    this.wasMissing = false;
+    await this.replace(items);
+  }
+
+  /** Ce contenu vient d'être comparé à GitHub : ce qui y manquera ensuite aura été supprimé. */
+  synced() {
+    this.wasMissing = false;
+  }
+
+  /** Attend la fin du chargement et des écritures en cours. */
+  async ready(): Promise<void> {
+    await this.loading;
+    await this.writeQueue;
+  }
+
+  load(): Promise<void> {
+    this.loading = this.read();
+    return this.loading;
+  }
+
+  private async read() {
     try {
       const content = await this.storage.read(this.file);
 
-      if (content) {
-        this.state.set(JSON.parse(content));
+      if (content === undefined) {
+        return;
       }
+      this.wasMissing = !content.trim();
+      // Un fichier vide ne doit pas laisser en place la liste du projet précédent.
+      this.state.set(this.wasMissing ? [] : JSON.parse(content));
       this.writeBlocked = false;
       this.error.set(null);
     } catch (error) {
@@ -65,6 +105,7 @@ export class JsonFileStore<T> {
         // Pas encore de fichier dans ce dossier : il sera créé à la première écriture.
         this.state.set([]);
         this.writeBlocked = false;
+        this.wasMissing = true;
         return;
       }
 

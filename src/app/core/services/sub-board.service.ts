@@ -15,6 +15,9 @@ export class SubBoardService {
 
   private store = new JsonFileStore<SubBoard>(this.storage, SUB_BOARDS_FILE);
 
+  /** Accès au fichier, pour la synchronisation et les copies de sauvegarde. */
+  readonly data = this.store;
+
   readonly boards = this.store.items;
 
   /** Message d'erreur de la dernière lecture / écriture de sub-kanbans.json (null si tout va bien). */
@@ -51,10 +54,5 @@ export class SubBoardService {
   /** Supprime le sous-kanban ; ses tâches ne sont pas touchées. */
   delete(id: string) {
     return this.store.update((list) => list.filter((b) => b.id !== id));
-  }
-
-  /** Remplace tous les sous-kanbans (synchronisation entrante). */
-  replaceAll(boards: SubBoard[]) {
-    return this.store.replace(boards);
   }
 }

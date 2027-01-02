@@ -24,6 +24,9 @@ export class MusicService {
 
   private store = new JsonFileStore<MusicTrack>(this.storage, MUSIC_FILE);
 
+  /** Accès au fichier, pour la synchronisation et les copies de sauvegarde. */
+  readonly data = this.store;
+
   readonly tracks = this.store.items;
 
   /** Message d'erreur de la dernière lecture / écriture de music.json (null si tout va bien). */
@@ -101,11 +104,6 @@ export class MusicService {
     return this.store.update((list) =>
       list.map((t) => (t.id === id ? { ...t, duration: Math.round(seconds) } : t)),
     );
-  }
-
-  /** Remplace la playlist en mémoire, sans écrire (utilisé après une synchronisation entrante). */
-  updateTracks(content: MusicTrack[]) {
-    this.store.set(content);
   }
 
   load() {

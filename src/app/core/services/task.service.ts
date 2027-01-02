@@ -5,7 +5,7 @@ import { forgetBoardColumns, trackCompletion } from '../models/task-state';
 import { JsonFileStore } from './json-file-store';
 import { StorageService } from './storage.service';
 
-const TASKS_FILE = 'tasks.json';
+export const TASKS_FILE = 'tasks.json';
 
 @Injectable({
   providedIn: 'root',
@@ -15,6 +15,9 @@ export class TaskService {
 
   private store = new JsonFileStore<Task>(this.storage, TASKS_FILE);
 
+  /** Accès au fichier, pour la synchronisation et les copies de sauvegarde. */
+  readonly data = this.store;
+
   tasksSignal = this.store.items;
 
   /** Message d'erreur de la dernière lecture / écriture de tasks.json (null si tout va bien). */
@@ -22,11 +25,6 @@ export class TaskService {
 
   /** Vrai tant qu'une écriture de tasks.json est en cours. */
   readonly saving = this.store.saving;
-
-  /** Vrai si tasks.json existe mais n'a pas pu être lu. */
-  get unreadable(): boolean {
-    return this.store.unreadable;
-  }
 
   constructor() {
     effect(() => {
@@ -51,11 +49,6 @@ export class TaskService {
           : t,
       ),
     );
-  }
-
-  /** Remplace les tâches en mémoire, sans écrire (utilisé après une synchronisation entrante). */
-  updateTask(content: Task[]) {
-    this.store.set(content);
   }
 
   delete(id: string) {

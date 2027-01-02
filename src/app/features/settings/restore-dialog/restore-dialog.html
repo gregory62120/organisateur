@@ -1,0 +1,52 @@
+<div>
+  <h2 id="restore-title">Restaurer la copie « {{ date }} » ?</h2>
+  <p class="intro">Choisissez ce qu’il faut remettre. Le reste ne change pas.</p>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>À restaurer</th>
+      <th>Maintenant</th>
+      <th>Copie</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (row of rows; track row.group) {
+      <tr>
+        <td>
+          <label>
+            <input
+              type="checkbox"
+              [checked]="selected().has(row.group)"
+              [disabled]="row.disabled || busy()"
+              (change)="toggle(row.group)"
+            />
+            {{ row.label }}
+          </label>
+        </td>
+        <td [class.lost]="row.lost">{{ row.now }}</td>
+        <td>{{ row.then }}</td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+<div class="actions">
+  <span class="spacer intro"
+    >L’état actuel sera copié avant : vous pourrez revenir en arrière.</span
+  >
+  <button type="button" class="btn-secondary" [disabled]="busy()" (click)="close()">Annuler</button>
+  <button
+    type="button"
+    class="btn-primary"
+    [disabled]="busy() || !selected().size"
+    (click)="restore()"
+  >
+    {{ busy() ? 'Restauration…' : action() }}
+  </button>
+</div>
