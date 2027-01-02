@@ -4,7 +4,6 @@ import { EditorComponent } from '../../editor/editor';
 import { FormsModule } from '@angular/forms';
 import { StorageService } from '../../../core/services/storage.service';
 import { Router } from '@angular/router';
-import { PopupService } from '../../../core/services/popup/popup';
 
 @Component({
   selector: 'app-document-manager',
@@ -16,7 +15,6 @@ import { PopupService } from '../../../core/services/popup/popup';
 export class DocumentManagerComponent implements OnInit {
   private readonly service = inject(DocumentService);
   private readonly storage = inject(StorageService);
-  private modal = inject(PopupService);
   private readonly router = inject(Router);
 
   readonly status = this.service.status;
@@ -69,9 +67,7 @@ export class DocumentManagerComponent implements OnInit {
   });
 
   ngOnInit() {
-    if (!this.storage.getRoot()) {
-      this.modal.openPopup();
-    }
+    void this.storage.requireProject();
   }
 
   retry(): void {

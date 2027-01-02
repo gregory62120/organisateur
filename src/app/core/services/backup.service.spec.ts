@@ -3,9 +3,10 @@ import { provideRouter } from '@angular/router';
 
 import { BACKUP_DIR, BackupService, MAX_BACKUPS } from './backup.service';
 import { DocumentService } from './document.service';
+import { ProjectDataService } from './project-data.service';
 import { StorageService } from './storage.service';
 import { TaskService } from './task.service';
-import { memoryStorage, settle } from './testing-storage';
+import { memoryStorage } from './testing-storage';
 
 const docs = (text: string) =>
   JSON.stringify([{ id: 'a', parentId: null, title: 'A', content: `<p>${text}</p>` }]);
@@ -29,7 +30,8 @@ describe('BackupService', () => {
     });
     service = TestBed.inject(BackupService);
     TestBed.tick();
-    await settle();
+    await vi.waitFor(() => expect(service.backups()).toHaveLength(1));
+    await TestBed.inject(ProjectDataService).ready();
   });
 
   it('fait une copie à l’ouverture du projet', async () => {

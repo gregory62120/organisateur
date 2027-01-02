@@ -133,6 +133,8 @@ describe('GithubSyncService', () => {
     };
     TestBed.tick();
     await settle();
+    // Passe après la copie faite à l'ouverture, quelle que soit sa durée.
+    await TestBed.inject(BackupService).create('open');
   };
 
   const edit = (list: string) => TestBed.inject(TaskService).data.restore(JSON.parse(list));
