@@ -1,20 +1,32 @@
-<div class="flex flex-col items-center gap-4 p-8 text-center">
-  <div class="popup-container">
-    <div class="icon-wrapper">
-      <span class="material-symbols-outlined"> folder_open </span>
-    </div>
+<button type="button" class="close" aria-label="Fermer" (click)="close()">
+  <span class="material-symbols-outlined">close</span>
+</button>
 
-    <div class="content">
-      <h2 class="title">Aucun projet ouvert</h2>
-      <p class="description">
-        Aucun projet n'est actuellement ouvert. Ouvrez un dossier pour commencer à travailler sur
-        votre projet.
-      </p>
-    </div>
+<span class="material-symbols-outlined icon">folder_open</span>
 
-    <button class="open-button" (click)="openProject()">
-      <span class="material-symbols-outlined"> folder_open </span>
-      Ouvrir un projet
-    </button>
+@if (recent(); as project) {
+  <div>
+    <h2 id="project-title">Reprendre « {{ project.name }} » ?</h2>
+    <p>C’est le dernier projet ouvert sur cet appareil : {{ date() }}.</p>
   </div>
-</div>
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <button type="button" class="main" cdkFocusInitial [disabled]="busy()" (click)="reopen()">
+    <span class="material-symbols-outlined">play_arrow</span>
+    {{ error() ? 'Réessayer' : 'Reprendre' }}
+  </button>
+  <button type="button" [disabled]="busy()" (click)="openProject()">Ouvrir un autre dossier</button>
+} @else {
+  <div>
+    <h2 id="project-title">Aucun projet ouvert</h2>
+    <p>Ouvrez un dossier pour commencer à travailler sur votre projet.</p>
+  </div>
+
+  <button type="button" class="main" cdkFocusInitial [disabled]="busy()" (click)="openProject()">
+    <span class="material-symbols-outlined">folder_open</span>
+    Ouvrir un projet
+  </button>
+}

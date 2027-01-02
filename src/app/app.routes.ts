@@ -9,6 +9,8 @@ export const routes: Routes = [
     component: MainLayout,
 
     children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+
       {
         path: 'dashboard',
         loadComponent: () =>
@@ -65,6 +67,9 @@ export const routes: Routes = [
             (c) => c.DocumentManagerComponent,
           ),
       },
+
+      // Adresse inconnue : mieux vaut le tableau de bord qu'une page vide.
+      { path: '**', redirectTo: 'dashboard' },
     ],
   },
 ];

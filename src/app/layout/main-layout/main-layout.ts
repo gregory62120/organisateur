@@ -64,6 +64,18 @@ export class MainLayout {
       this.subBoardService.saving(),
   );
 
+  constructor() {
+    void this.offerRecentProject();
+  }
+
+  /** Rouvre le dernier projet, ou propose de le reprendre si le navigateur demande un clic. */
+  private async offerRecentProject(): Promise<void> {
+    await this.storage.start();
+    if (this.storage.recent()) {
+      await this.storage.requireProject();
+    }
+  }
+
   async openProject(): Promise<void> {
     try {
       await this.storage.openProject();

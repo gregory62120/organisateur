@@ -77,7 +77,6 @@ export class Sidebar {
       ...reports,
       { label: 'Documents', icon: 'folder', url: '/documents' },
       { label: 'Recherche', icon: 'search', url: '/search' },
-      { label: 'Equipe', icon: 'group', url: '/users' },
       { label: 'Paramètres', icon: 'settings', url: '/settings' },
     ];
   });
