@@ -24,7 +24,35 @@ export class TimesheetService {
 
   private readonly store = new JsonFileStore<DayEntry>(this.storage, TIMESHEET_FILE);
 
+  /** Accès au fichier, pour la synchronisation et les copies de sauvegarde. */
+  readonly data = this.store;
+
   private readonly contractStore = new JsonFileStore<Contract>(this.storage, CONTRACT_FILE);
+
+  /** La durée créée par défaut ici n'est pas un choix : elle ne compte pas comme une donnée. */
+  readonly contractData = {
+    items: () =>
+      this.contractStore.missing && !this.contractChosen ? [] : this.contractStore.items(),
+    ready: () => this.contractStore.ready(),
+    isUnreadable: () => this.contractStore.unreadable,
+    get unreadable(): boolean {
+      return this.isUnreadable();
+    },
+    isMissing: () => this.contractStore.missing,
+    get missing(): boolean {
+      return this.isMissing();
+    },
+    synced: () => {
+      if (this.contractData.items().length) {
+        this.contractStore.synced();
+      }
+    },
+    error: () => this.contractStore.error(),
+    restore: (items: Contract[]) => this.updateContract(items[0]),
+  };
+
+  /** La durée a été réglée par l'utilisateur depuis l'ouverture du projet. */
+  private contractChosen = false;
 
   readonly entries = this.store.items;
 
@@ -45,6 +73,7 @@ export class TimesheetService {
     effect(() => {
       if (this.storage.projectOpened() > 0) {
         untracked(async () => {
+          this.contractChosen = false;
           await Promise.all([this.store.load(), this.contractStore.load()]);
           const saved = this.contractStore.items()[0];
           if (this.validContract(saved)) {
@@ -79,6 +108,7 @@ export class TimesheetService {
   setContractWeekly(hours: number) {
     const days = this.contractState().days;
     this.contractState.set({ days, minutes: splitWeekly(hours, days) });
+    this.contractChosen = true;
     this.persistContract();
   }
 
@@ -86,6 +116,7 @@ export class TimesheetService {
   setContractDays(days: boolean[]) {
     const total = this.contractState().minutes.reduce((sum, m) => sum + m, 0);
     this.contractState.set({ days, minutes: splitWeekly(total / 60, days) });
+    this.contractChosen = true;
     this.persistContract();
   }
 
@@ -95,26 +126,17 @@ export class TimesheetService {
       minutes: contract.minutes.map((value, i) => (i === index ? Math.max(0, minutes) : value)),
       days: contract.days.map((worked, i) => (i === index ? minutes > 0 : worked)),
     }));
+    this.contractChosen = true;
     this.persistContract();
   }
 
-  /** Remplace les saisies en mémoire (récupération depuis GitHub). */
-  updateEntries(entries: DayEntry[]) {
-    this.store.set(entries);
-  }
-
   /** Remplace la durée contractuelle (récupération depuis GitHub). */
-  updateContract(contract: Contract) {
+  private async updateContract(contract: Contract): Promise<void> {
     if (this.validContract(contract)) {
       this.contractState.set(contract);
-      this.contractStore.set([contract]);
       this.cacheContract();
+      await this.contractStore.restore([contract]);
     }
-  }
-
-  /** Durée contractuelle courante, sous forme de liste pour la synchronisation. */
-  contractItems(): Contract[] {
-    return [this.contractState()];
   }
 
   private validContract(contract: Contract | undefined): contract is Contract {

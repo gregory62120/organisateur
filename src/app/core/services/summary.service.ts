@@ -16,6 +16,9 @@ export class SummaryService {
 
   private store = new JsonFileStore<Summary>(this.storage, SUMMARIES_FILE);
 
+  /** Accès au fichier, pour la synchronisation et les copies de sauvegarde. */
+  readonly data = this.store;
+
   readonly summaries = this.store.items;
 
   /** Message d'erreur de la dernière lecture / écriture de summaries.json (null si tout va bien). */
@@ -45,11 +48,6 @@ export class SummaryService {
 
   delete(id: string) {
     return this.store.update((list) => list.filter((s) => s.id !== id));
-  }
-
-  /** Remplace les résumés en mémoire, sans écrire (utilisé après une synchronisation entrante). */
-  updateSummaries(content: Summary[]) {
-    this.store.set(content);
   }
 
   load() {

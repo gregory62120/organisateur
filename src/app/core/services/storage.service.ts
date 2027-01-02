@@ -37,9 +37,8 @@ export class StorageService {
     if (!root) {
       return;
     }
-    const handle = await root.getFileHandle(path, {
-      create: true,
-    });
+    const { directory, name } = await this.resolve(root, path, true);
+    const handle = await directory.getFileHandle(name, { create: true });
 
     const writer = await handle.createWritable();
 
@@ -61,9 +60,55 @@ export class StorageService {
       }
       return;
     }
-    const handle = await root.getFileHandle(path);
+    const { directory, name } = await this.resolve(root, path);
+    const handle = await directory.getFileHandle(name);
 
     const file = await handle.getFile();
     return file.text();
+  }
+
+  /** Noms des sous-dossiers de `path` (aucun s'il n'existe pas). */
+  async directories(path: string): Promise<string[]> {
+    const root = this.getRoot();
+    if (!root) {
+      return [];
+    }
+    const names: string[] = [];
+    try {
+      const directory = await root.getDirectoryHandle(path);
+      // `entries` manque encore aux types TypeScript de certains environnements.
+      const entries = (
+        directory as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }
+      ).entries();
+      for await (const [name, handle] of entries) {
+        if (handle.kind === 'directory') {
+          names.push(name);
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'NotFoundError')) {
+        throw error;
+      }
+    }
+    return names;
+  }
+
+  async removeDirectory(path: string): Promise<void> {
+    const root = this.getRoot();
+    if (root) {
+      const { directory, name } = await this.resolve(root, path);
+      await directory.removeEntry(name, { recursive: true });
+    }
+  }
+
+  /** Dossier et nom désignés par un chemin comme `sauvegardes/lundi/tasks.json`. */
+  private async resolve(root: FileSystemDirectoryHandle, path: string, create = false) {
+    const parts = path.split('/');
+    const name = parts.pop()!;
+    let directory = root;
+    for (const part of parts) {
+      directory = await directory.getDirectoryHandle(part, { create });
+    }
+    return { directory, name };
   }
 }

@@ -1,0 +1,82 @@
+:host {
+  width: min(820px, 94vw);
+}
+
+h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.intro {
+  margin: 0;
+  font-size: 13px;
+  color: var(--tf-muted);
+}
+
+table {
+  border: 1px solid var(--tf-border);
+  border-radius: 12px;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+th,
+td {
+  padding: 10px 14px;
+  text-align: left;
+}
+
+th {
+  background: var(--tf-bg);
+  font-size: 12px;
+  color: var(--tf-muted);
+}
+
+td {
+  border-top: 1px solid var(--tf-border);
+
+  &.lost {
+    font-weight: 700;
+    color: var(--tf-red);
+  }
+}
+
+label {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tf-text);
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--tf-primary);
+  }
+}
+
+.error {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tf-red);
+}
+
+.actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 620px) {
+  .actions {
+    flex-wrap: wrap;
+
+    .spacer {
+      flex-basis: 100%;
+    }
+  }
+}

@@ -21,6 +21,9 @@ export class TimeLogService {
 
   private readonly store = new JsonFileStore<TimeLog>(this.storage, TIMELOG_FILE);
 
+  /** Accès au fichier, pour la synchronisation et les copies de sauvegarde. */
+  readonly data = this.store;
+
   readonly logs = this.store.items;
 
   readonly error = this.store.error;
@@ -37,11 +40,6 @@ export class TimeLogService {
         untracked(() => this.store.load());
       }
     });
-  }
-
-  /** Remplace les enregistrements en mémoire (récupération depuis GitHub). */
-  updateLogs(logs: TimeLog[]) {
-    this.store.set(logs);
   }
 
   add(taskId: string, date: string, minutes: number, note?: string) {
