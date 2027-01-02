@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { DOCUMENT_FILE, DocumentService, isBlank, parsePages } from './document.service';
 import { EVENTS_FILE, EventService } from './event.service';
+import { SUB_BOARDS_FILE, SubBoardService } from './sub-board.service';
 import { SUMMARIES_FILE, SummaryService } from './summary.service';
 import { MUSIC_PLAN_FILE, MusicPlanService } from './music-plan.service';
 import { MUSIC_FILE, MusicService } from './music.service';
@@ -24,6 +25,7 @@ export class GithubSyncService {
   private readonly musicService = inject(MusicService);
   private readonly musicPlanService = inject(MusicPlanService);
   private readonly summaryService = inject(SummaryService);
+  private readonly subBoardService = inject(SubBoardService);
   private readonly timesheetService = inject(TimesheetService);
   private readonly timeLogService = inject(TimeLogService);
 
@@ -55,6 +57,11 @@ export class GithubSyncService {
       path: SUMMARIES_FILE,
       current: () => this.summaryService.summaries(),
       apply: (json) => this.summaryService.updateSummaries(JSON.parse(json)),
+    },
+    {
+      path: SUB_BOARDS_FILE,
+      current: () => this.subBoardService.boards(),
+      apply: (json) => void this.subBoardService.replaceAll(JSON.parse(json)),
     },
     {
       path: TIMESHEET_FILE,

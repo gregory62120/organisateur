@@ -12,6 +12,14 @@ import {
   tagTone,
 } from '../../../../core/models/task-labels';
 
+/** Où se trouve la tâche dans un sous-kanban. */
+export interface TaskPlace {
+  boardId: string;
+  board: string;
+  column: string;
+  color: string;
+}
+
 @Component({
   selector: 'app-task-card',
   standalone: true,
@@ -28,6 +36,12 @@ export class TaskCardComponent {
    * archivée, seule la restauration est proposée.
    */
   readonly group = input<TaskGroup>('sprint');
+
+  /** Emplacement dans les sous-kanbans, affiché sur la carte. */
+  readonly places = input<TaskPlace[]>([]);
+
+  /** Émis avec l'identifiant du sous-kanban à afficher. */
+  readonly placeOpened = output<string>();
 
   readonly opened = output<void>();
 
@@ -98,6 +112,10 @@ export class TaskCardComponent {
 
   toggleSubtasks(event: Event) {
     this.act(event, () => this.subtasksOpen.update((open) => !open));
+  }
+
+  openPlace(event: Event, boardId: string) {
+    this.act(event, () => this.placeOpened.emit(boardId));
   }
 
   openSubtask(event: Event, id: string) {

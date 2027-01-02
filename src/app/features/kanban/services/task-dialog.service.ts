@@ -1,7 +1,12 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { inject, Injectable } from '@angular/core';
 
+import { SubBoard } from '../../../core/models/sub-board';
 import { Task } from '../../../core/models/task.model';
+import {
+  SubBoardDialogComponent,
+  SubBoardDialogData,
+} from '../components/sub-board-dialog/sub-board-dialog';
 import {
   SubtaskDialogComponent,
   SubtaskDialogData,
@@ -26,6 +31,14 @@ export class TaskDialogService {
     return this.dialog.open<unknown, TaskDialogData>(TaskDialogComponent, {
       ...PANEL,
       data: { task, isNew },
+    });
+  }
+
+  /** `isNew` : le sous-kanban n'est enregistré qu'à la validation du formulaire. */
+  openSubBoard(board: SubBoard, isNew = false) {
+    return this.dialog.open<unknown, SubBoardDialogData>(SubBoardDialogComponent, {
+      ...PANEL,
+      data: { board, isNew },
     });
   }
 
